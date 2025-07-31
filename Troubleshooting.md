@@ -841,10 +841,6 @@ Full error message and stack trace
 $chatbot = new PhpChatbot([...]);
 ```
 
-## Additional Context
-Any other relevant information
-```
-
 ### Feature Requests
 
 When requesting new features:
