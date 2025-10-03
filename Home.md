@@ -11,6 +11,9 @@ Welcome to the comprehensive documentation for **php-chatbot** - a modern, frame
 
 ### Core Features
 - **[AI Models](AI-Models)** - Supported AI providers and model configuration
+- **[Token & Cost Tracking](Token-Tracking)** - Monitor API usage, track costs, and optimize spending
+- **[Conversation Memory](Conversation-Memory)** - Store and retrieve conversation history across interactions
+- **[Streaming Responses](Streaming-Responses)** - Real-time response streaming for better user experience
 - **[Security & Filtering](Security-and-Filtering)** - Message filtering, rate limiting, and security features
 - **[API Reference](API-Reference)** - Complete API documentation
 
@@ -32,6 +35,15 @@ Welcome to the comprehensive documentation for **php-chatbot** - a modern, frame
 - **[Main Repository](https://github.com/RumenDamyanov/php-chatbot)** - Source code and issues
 - **[Packagist](https://packagist.org/packages/rumenx/php-chatbot)** - Composer package
 - **[License](https://github.com/RumenDamyanov/php-chatbot/blob/master/LICENSE.md)** - MIT License
+
+## 🌐 Other Ecosystems
+
+Looking for chatbot packages in other languages?
+
+- **[npm-chatbot](https://github.com/RumenDamyanov/npm-chatbot)** - Node.js/TypeScript implementation with the same API design
+- **[go-chatbot](https://github.com/RumenDamyanov/go-chatbot)** - Go implementation for high-performance applications
+
+All packages share similar APIs and design principles, making it easy to switch between ecosystems.
 
 ## 📋 Overview
 
