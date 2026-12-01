@@ -1,34 +1,32 @@
-# PHP Chatbot Wiki
+# 🤖 php-chatbot
 
-Welcome to the comprehensive documentation for **php-chatbot** - a modern, framework-agnostic PHP package for integrating AI-powered chat functionality into web applications.
+A framework-agnostic PHP package for an AI chat popup. It works with Laravel, Symfony, or plain PHP.
 
-## 📚 Documentation Index
+## 📚 Documentation
 
-### Getting Started
-- **[Installation Guide](Installation-Guide)** - Complete installation instructions for all environments
-- **[Quick Start Guide](Quick-Start-Guide)** - Get up and running in minutes
-- **[Configuration](Configuration)** - Configuration options and environment setup
+### 🚀 Getting started
+- 📦 **[Installation](Installation-Guide)** — Composer and framework setup
+- ⚡ **[Quick Start](Quick-Start-Guide)** — A first reply in a few lines
+- ⚙️ **[Configuration](Configuration)** — Keys, models, and options
 
-### Core Features
-- **[AI Models](AI-Models)** - Supported AI providers and model configuration
-- **[Token & Cost Tracking](Token-Tracking)** - Monitor API usage, track costs, and optimize spending
-- **[Conversation Memory](Conversation-Memory)** - Store and retrieve conversation history across interactions
-- **[Streaming Responses](Streaming-Responses)** - Real-time response streaming for better user experience
-- **[Security & Filtering](Security-and-Filtering)** - Message filtering, rate limiting, and security features
-- **[API Reference](API-Reference)** - Complete API documentation
+### ✨ Features
+- 🧠 **[AI Models](AI-Models)** — OpenAI, Anthropic, xAI, Gemini, Meta, DeepSeek, and Ollama
+- 💰 **[Token Tracking](Token-Tracking)** — Usage and cost
+- 💭 **[Conversation Memory](Conversation-Memory)** — Keep context between messages
+- 📡 **[Streaming](Streaming-Responses)** — Yield a reply as it arrives
+- 🛡️ **[Security and Filtering](Security-and-Filtering)** — Filtering and rate limits
+- 📚 **[API Reference](API-Reference)** — Classes and methods
 
-### Integration Guides
-- **[Framework Integration](Framework-Integration)** - Laravel, Symfony, and plain PHP integration
-- **[Frontend Integration](Frontend-Integration)** - JavaScript components, React, Vue, Angular examples
+### 🔌 Integration
+- 🧩 **[Frameworks](Framework-Integration)** — Laravel, Symfony, and plain PHP
+- 🖥️ **[Frontend](Frontend-Integration)** — A browser UI for the popup
+- 💡 **[Examples](Examples)** — Longer scenarios
 
-### Advanced Topics
-- **[Examples](Examples)** - Real-world examples and use cases
-- **[Best Practices](Best-Practices)** - Development and deployment best practices
-- **[Troubleshooting](Troubleshooting)** - Common issues and solutions
-
-### Community
-- **[Contributing](Contributing)** - How to contribute to the project
-- **[FAQ](FAQ)** - Frequently asked questions
+### 🛠️ Project
+- ✅ **[Best Practices](Best-Practices)** — How to use the package in production
+- 🩺 **[Troubleshooting](Troubleshooting)** — Failed requests and configuration
+- ❓ **[FAQ](FAQ)** — Short answers
+- 🤝 **[Contributing](Contributing)** — Tests, PHPStan, and PHPCS
 
 ## 🚀 Quick Links
 

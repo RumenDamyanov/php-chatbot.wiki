@@ -1,18 +1,30 @@
-[Home](Home)
+## 🤖 php-chatbot
 
-[AI Models](AI-Models)
-[API Reference](API-Reference)
-[Best Practices](Best-Practices)
-[Configuration](Configuration)
-[Contributing](Contributing)
-[Conversation Memory](Conversation-Memory)
-[Examples](Examples)
-[FAQ](FAQ)
-[Framework Integration](Framework-Integration)
-[Frontend Integration](Frontend-Integration)
-[Installation Guide](Installation-Guide)
-[Quick Start Guide](Quick-Start-Guide)
-[Security And Filtering](Security-and-Filtering)
-[Streaming Responses](Streaming-Responses)
-[Token Tracking](Token-Tracking)
-[Troubleshooting](Troubleshooting)
+### 🚀 Getting started
+
+- 🏠 [Home](Home)
+- 📦 [Installation](Installation-Guide)
+- ⚡ [Quick Start](Quick-Start-Guide)
+- ⚙️ [Configuration](Configuration)
+
+### ✨ Features
+
+- 🧠 [AI Models](AI-Models)
+- 💰 [Token Tracking](Token-Tracking)
+- 💭 [Conversation Memory](Conversation-Memory)
+- 📡 [Streaming](Streaming-Responses)
+- 🛡️ [Security and Filtering](Security-and-Filtering)
+- 📚 [API Reference](API-Reference)
+
+### 🔌 Integration
+
+- 🧩 [Frameworks](Framework-Integration)
+- 🖥️ [Frontend](Frontend-Integration)
+- 💡 [Examples](Examples)
+
+### 🛠️ Project
+
+- ✅ [Best Practices](Best-Practices)
+- 🩺 [Troubleshooting](Troubleshooting)
+- ❓ [FAQ](FAQ)
+- 🤝 [Contributing](Contributing)
