@@ -903,3 +903,7 @@ class SecurityMonitor
 ---
 
 **Next:** [Frontend Integration](Frontend-Integration)
+
+---
+
+**Next:** [API Reference](API-Reference)

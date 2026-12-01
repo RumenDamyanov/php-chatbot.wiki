@@ -32,8 +32,8 @@ Streaming responses allow your chatbot to send replies as they are generated, ra
 | Google Gemini | ✅ Yes | All Gemini models |
 | xAI | ✅ Yes | All Grok models |
 | Meta | ✅ Yes | All LLaMA models |
-| DeepSeek | ❌ No | Coming soon |
-| Ollama | ❌ No | Coming soon |
+| DeepSeek | ❌ No | Not implemented. `DeepSeekAiModel` has `getResponse()` only. |
+| Ollama | ❌ No | Not implemented. `OllamaModel` has `getResponse()` only. |
 | DefaultAiModel | ❌ No | Fallback model doesn't support streaming |
 
 ## Basic Usage

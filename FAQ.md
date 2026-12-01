@@ -57,10 +57,10 @@ Yes! You can switch between providers or even use multiple providers simultaneou
 ```php
 // Switch providers dynamically
 $chatbot->setModel('openai');
-$response1 = $chatbot->sendMessage('Hello');
+$response1 = $chatbot->ask('Hello');
 
 $chatbot->setModel('anthropic');
-$response2 = $chatbot->sendMessage('Hello');
+$response2 = $chatbot->ask('Hello');
 ```
 
 ### How is this different from other chatbot libraries?
@@ -91,7 +91,7 @@ php artisan vendor:publish --provider="RumenX\PhpChatbot\Providers\LaravelServic
 ### What are the minimum requirements?
 
 **System Requirements:**
-- PHP 8.1+ with extensions: `curl`, `json`, `mbstring`
+- PHP 8.3+ with extensions: `curl`, `json`, `mbstring`
 - Composer 2.0+
 - At least one AI provider API key
 
@@ -143,7 +143,7 @@ $chatbot = new PhpChatbot([
     // No API key needed for testing
 ]);
 
-$response = $chatbot->sendMessage('Hello');
+$response = $chatbot->ask('Hello');
 // Returns: "This is a default response for testing purposes."
 ```
 
@@ -252,11 +252,11 @@ $chatbot = new PhpChatbot();
 
 // Use OpenAI
 $chatbot->setModel('openai');
-$response1 = $chatbot->sendMessage('Hello');
+$response1 = $chatbot->ask('Hello');
 
 // Switch to Anthropic
 $chatbot->setModel('anthropic');
-$response2 = $chatbot->sendMessage('Hello');
+$response2 = $chatbot->ask('Hello');
 ```
 
 **Via configuration:**
@@ -294,11 +294,11 @@ Yes! Implement a fallback strategy:
 $chatbot = new PhpChatbot(['model' => 'openai']);
 
 try {
-    $response = $chatbot->sendMessage($message);
+    $response = $chatbot->ask($message);
 } catch (ApiException $e) {
     // Fallback to Anthropic
     $chatbot->setModel('anthropic');
-    $response = $chatbot->sendMessage($message);
+    $response = $chatbot->ask($message);
 }
 ```
 
@@ -699,7 +699,7 @@ php artisan route:list | grep chatbot
 ```php
 // Add to your code
 $start = memory_get_usage();
-$chatbot->sendMessage($message);
+$chatbot->ask($message);
 $memory = memory_get_usage() - $start;
 echo "Memory used: " . ($memory / 1024) . "KB";
 ```
@@ -740,4 +740,4 @@ $config = [
 
 ---
 
-**Back to:** [Wiki Home](/)
+**Back to:** [Wiki Home](Home)

@@ -89,7 +89,7 @@ $calculator = new CostCalculator();
 
 // After making a request
 $usage = $chatbot->getLastTokenUsage();
-$cost = $calculator->calculateCost('gpt-4o', $usage);
+$cost = $calculator->calculate($usage, 'gpt-4o');
 
 echo "Request cost: $" . number_format($cost, 4) . "\n";
 ```
@@ -124,7 +124,7 @@ $prompts = ['Question 1', 'Question 2', 'Question 3'];
 
 foreach ($prompts as $prompt) {
     // Estimate cost before making the request
-    $estimatedCost = $chatbot->estimateCost($prompt);
+    $estimatedCost = $chatbot->estimateCost($promptTokens, $completionTokens);
     
     if ($spent + $estimatedCost > $budget) {
         echo "Budget exceeded! Stopping.\n";
@@ -166,7 +166,7 @@ $completionTokens = 500;
 
 echo "\nCost comparison for 1K prompt + 500 completion tokens:\n";
 foreach ($models as $model) {
-    $cost = $calculator->estimateCost($model, $promptTokens, $completionTokens);
+    $cost = $calculator->estimate($promptTokens, $completionTokens, $model);
     echo "$model: $" . number_format($cost, 4) . "\n";
 }
 ```
@@ -177,13 +177,13 @@ foreach ($models as $model) {
 $calculator = new CostCalculator();
 
 // Check if model is free (e.g., Ollama)
-if ($calculator->isLocalModel('llama3')) {
+if (($calculator->getPricing('llama3')['input'] ?? null) === 0.0) {
     echo "This model is free to use!\n";
 }
 
 // Check if model has pricing information
-if ($calculator->hasModelPricing('gpt-4o')) {
-    $pricing = $calculator->getModelPricing('gpt-4o');
+if ($calculator->hasPricing('gpt-4o')) {
+    $pricing = $calculator->getPricing('gpt-4o');
     echo "Input: $" . $pricing['input'] . " per 1M tokens\n";
     echo "Output: $" . $pricing['output'] . " per 1M tokens\n";
 }
@@ -246,7 +246,7 @@ echo "Total tokens: {$usage->totalTokens}\n";
 
 // Calculate cost
 $calculator = new CostCalculator();
-$cost = $calculator->calculateCost('gpt-4o', $usage);
+$cost = $calculator->calculate($usage, 'gpt-4o');
 echo "Cost: $" . CostCalculator::formatCost($cost) . "\n";
 ```
 
@@ -522,17 +522,14 @@ namespace Rumenx\PhpChatbot\Support;
 class CostCalculator
 {
     // Methods
-    public function calculateCost(string $model, TokenUsage $usage): float;
-    public function estimateCost(string $model, int $promptTokens, int $completionTokens): float;
-    public function getModelPricing(string $model): ?array;
-    public function hasModelPricing(string $model): bool;
+    public function calculate(TokenUsage $tokenUsage, string $model): float;
+    public function estimate(int $promptTokens, int $completionTokens, string $model): float;
+    public function getPricing(string $model): ?array;
+    public function hasPricing(string $model): bool;
     public function getSupportedModels(): array;
-    public function calculateBatchCost(string $model, array $usages): float;
+    public function calculateBatch(array $usages, string $model): array;
     public function getCheapestModel(string $provider): ?string;
-    public function isLocalModel(string $model): bool;
-    
-    // Static methods
-    public static function formatCost(float $cost): string;
+    public function formatCost(float $cost): string;
 }
 ```
 
@@ -542,15 +539,15 @@ $calculator = new CostCalculator();
 
 // Calculate cost from token usage
 $usage = $chatbot->getLastTokenUsage();
-$cost = $calculator->calculateCost('gpt-4o', $usage);
+$cost = $calculator->calculate($usage, 'gpt-4o');
 echo "Cost: " . CostCalculator::formatCost($cost) . "\n";
 
 // Estimate cost before making a request
-$estimatedCost = $calculator->estimateCost('gpt-4o', 500, 200);
+$estimatedCost = $calculator->estimate(500, 200, 'gpt-4o');
 echo "Estimated cost: " . CostCalculator::formatCost($estimatedCost) . "\n";
 
 // Get pricing information
-$pricing = $calculator->getModelPricing('gpt-4o');
+$pricing = $calculator->getPricing('gpt-4o');
 echo "Input: ${$pricing['input']} per 1M tokens\n";
 echo "Output: ${$pricing['output']} per 1M tokens\n";
 
@@ -559,7 +556,7 @@ $cheapest = $calculator->getCheapestModel('openai');
 echo "Cheapest OpenAI model: $cheapest\n";
 
 // Check if model is local (free)
-if ($calculator->isLocalModel('llama3')) {
+if (($calculator->getPricing('llama3')['input'] ?? null) === 0.0) {
     echo "This model runs locally and is free!\n";
 }
 
@@ -569,7 +566,7 @@ $usages = [
     $usage2,
     $usage3,
 ];
-$totalCost = $calculator->calculateBatchCost('gpt-4o', $usages);
+$summary = $calculator->calculateBatch($usages, 'gpt-4o');
 echo "Total batch cost: " . CostCalculator::formatCost($totalCost) . "\n";
 
 // Get all supported models
@@ -595,7 +592,7 @@ public function getLastCost(): ?float;
 public function getCostCalculator(): CostCalculator;
 
 // Estimate cost before making a request
-public function estimateCost(string $prompt, ?string $model = null): float;
+public function estimateCost(int $promptTokens, int $completionTokens, ?string $model = null): float;
 ```
 
 **Example:**
@@ -615,7 +612,7 @@ $usage = $chatbot->getLastTokenUsage();
 $cost = $chatbot->getLastCost();
 
 // Estimate cost before request
-$estimated = $chatbot->estimateCost('This is a long prompt...');
+$estimated = $chatbot->estimateCost(500, 200);
 echo "Estimated cost: $" . number_format($estimated, 6) . "\n";
 
 // Access cost calculator directly
@@ -686,7 +683,7 @@ The `CostCalculator` includes up-to-date pricing for all major providers:
 
 3. **Local Models**: Ollama and other local models may not provide token counts
    ```php
-   if ($calculator->isLocalModel($model->getModel())) {
+   if (($calculator->getPricing($model->getModel())['input'] ?? null) === 0.0) {
        echo "Local models don't track tokens\n";
    }
    ```
@@ -699,14 +696,14 @@ The `CostCalculator` includes up-to-date pricing for all major providers:
 1. **Check Model Pricing**: Verify the model has pricing data
    ```php
    $calculator = new CostCalculator();
-   if (!$calculator->hasModelPricing($model->getModel())) {
+   if (!$calculator->hasPricing($model->getModel())) {
        echo "No pricing data for this model\n";
    }
    ```
 
 2. **Local Models**: Local models are free
    ```php
-   if ($calculator->isLocalModel($model->getModel())) {
+   if (($calculator->getPricing($model->getModel())['input'] ?? null) === 0.0) {
        echo "Cost is $0.00 for local models\n";
    }
    ```
@@ -758,11 +755,11 @@ $usage = $chatResponse->getTokenUsage();
 
 **Problem:** Need to check cost before making expensive API calls
 
-**Solution:** Use `estimateCost()` method:
+**Solution:** Pass token counts to `estimateCost()`:
 ```php
 // Estimate based on prompt length
 $prompt = "Long prompt text...";
-$estimated = $chatbot->estimateCost($prompt);
+$estimated = $chatbot->estimateCost($promptTokens, $completionTokens);
 
 if ($estimated > 0.10) {
     echo "This request will cost more than $0.10\n";
@@ -774,7 +771,7 @@ if ($estimated > 0.10) {
 $calculator = new CostCalculator();
 $promptTokens = strlen($prompt) / 4; // Rough estimate: 1 token ≈ 4 chars
 $completionTokens = 500; // Expected output
-$cost = $calculator->estimateCost('gpt-4o', (int)$promptTokens, $completionTokens);
+$cost = $calculator->estimate((int) $promptTokens, $completionTokens, 'gpt-4o');
 ```
 
 ## Best Practices

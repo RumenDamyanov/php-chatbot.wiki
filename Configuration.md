@@ -478,3 +478,7 @@ $config = ConfigLoader::merge([
 ---
 
 **Next:** [Security & Filtering](Security-and-Filtering)
+
+---
+
+**Next:** [AI Models](AI-Models)

@@ -49,79 +49,42 @@ public function __construct(array $config = [])
 
 **Example:**
 ```php
-use RumenX\PhpChatbot\PhpChatbot;
+use Rumenx\PhpChatbot\PhpChatbot;
+use Rumenx\PhpChatbot\Models\OpenAiModel;
 
-$chatbot = new PhpChatbot([
-    'model' => 'openai',
-    'api_key' => 'sk-your-openai-key',
-    'temperature' => 0.7,
-    'max_tokens' => 150,
-    'timeout' => 30,
-]);
+$chatbot = new PhpChatbot(new OpenAiModel('sk-your-openai-key'));
 ```
 
-#### sendMessage()
+The constructor takes an `AiModelInterface`. It does not accept a provider-name array. Optional later arguments are a config array, conversation memory, a rate limiter, and a cache.
+
+#### ask()
 
 ```php
-public function sendMessage(string $message, array $conversation = []): array
+public function ask(string $input, array $context = []): string
 ```
 
-Sends a message to the AI model and returns the response.
+There is no `sendMessage()` method. `ask()` returns the reply string. The second argument is runtime context merged with the chatbot config, not a conversation array. Conversation history is handled by `ConversationMemory`.
 
-**Parameters:**
-- `$message` (string): The user's message to send
-- `$conversation` (array): Previous conversation history (optional)
-
-**Returns:**
-Array with the following structure:
-```php
-[
-    'reply' => 'The AI response text',
-    'conversation_id' => 'unique-conversation-id',
-    'model' => 'model-name-used',
-    'tokens' => 42, // Token count (if available)
-    'cached' => false, // Whether response was cached
-]
-```
-
-**Throws:**
-- `InvalidArgumentException`: When message is empty or invalid
-- `ApiException`: When API request fails
-- `RateLimitException`: When rate limits are exceeded
+**Throws:** `ApiException` when the provider request fails, and `RateLimiting\RateLimitException` when a configured limiter rejects the call.
 
 **Example:**
 ```php
-$response = $chatbot->sendMessage('Hello, how are you?');
-echo $response['reply']; // "Hello! I'm doing well, thank you for asking..."
-
-// With conversation history
-$conversation = [
-    ['role' => 'user', 'content' => 'My name is John'],
-    ['role' => 'assistant', 'content' => 'Nice to meet you, John!'],
-];
-
-$response = $chatbot->sendMessage('What is my name?', $conversation);
-echo $response['reply']; // "Your name is John."
+$reply = $chatbot->ask('Hello, how are you?');
+echo $reply;
 ```
 
 #### setModel()
 
 ```php
-public function setModel(string $model): self
+public function setModel(AiModelInterface $model): void
 ```
 
-Changes the AI model provider.
-
-**Parameters:**
-- `$model` (string): Model provider name
-
-**Returns:**
-Self for method chaining
+Replaces the model instance. It does not accept a provider name and it does not return `$this`.
 
 **Example:**
 ```php
-$chatbot->setModel('anthropic')
-    ->sendMessage('Hello');
+$chatbot->setModel(new AnthropicModel('your-anthropic-key'));
+echo $chatbot->ask('Hello');
 ```
 
 #### getConfig()
@@ -148,100 +111,49 @@ Instance of the current AI model
 
 ### ModelFactory
 
-Factory class for creating AI model instances.
-
-#### create()
+`ModelFactory::make()` builds a model from a configuration array. The `model` value is the class name, not a provider string. There is no `create()`, `createMultiple()`, or `getSupportedModels()` method.
 
 ```php
-public static function create(string $model, array $config = []): AiModelInterface
-```
+use Rumenx\PhpChatbot\Models\ModelFactory;
+use Rumenx\PhpChatbot\Models\OpenAiModel;
+use Rumenx\PhpChatbot\Models\AnthropicModel;
 
-Creates an AI model instance.
-
-**Parameters:**
-- `$model` (string): Model provider name
-- `$config` (array): Configuration options
-
-**Returns:**
-AI model instance implementing `AiModelInterface`
-
-**Throws:**
-- `InvalidArgumentException`: When model is not supported
-
-**Example:**
-```php
-use RumenX\PhpChatbot\Models\ModelFactory;
-
-$openAiModel = ModelFactory::create('openai', [
-    'api_key' => 'sk-your-key',
-    'model_name' => 'gpt-4',
+$openAiModel = ModelFactory::make([
+    'model' => OpenAiModel::class,
+    'openai' => [
+        'api_key' => 'sk-your-key',
+        // Optional. The default is gpt-5.4-mini.
+        'model' => 'gpt-5.4-mini',
+    ],
 ]);
 
-$anthropicModel = ModelFactory::create('anthropic', [
-    'api_key' => 'your-anthropic-key',
-    'model_name' => 'claude-3-sonnet-20240229',
+$anthropicModel = ModelFactory::make([
+    'model' => AnthropicModel::class,
+    'anthropic' => [
+        'api_key' => 'your-anthropic-key',
+        // Optional. The default is claude-sonnet-5.
+    ],
 ]);
 ```
 
-#### getSupportedModels()
+Registered classes and their default model names:
 
-```php
-public static function getSupportedModels(): array
-```
+| Class | Config key | Default model |
+| --- | --- | --- |
+| `OpenAiModel` | `openai` | `gpt-5.4-mini` |
+| `AnthropicModel` | `anthropic` | `claude-sonnet-5` |
+| `XaiModel` | `xai` | `grok-4.6` |
+| `GeminiModel` | `gemini` | `gemini-3.8-flash` |
+| `MetaModel` | `meta` | `llama-3.3-70b-versatile` |
+| `DeepSeekAiModel` | `deepseek` | `deepseek-chat` |
 
-Returns list of supported AI model providers.
-
-**Returns:**
-Array of supported model names
-
-**Example:**
-```php
-$models = ModelFactory::getSupportedModels();
-// ['openai', 'anthropic', 'google', 'ollama', 'xai', 'deepseek', 'meta']
-```
+`OllamaModel` and `DefaultAiModel` are constructed directly. `OllamaModel` reads `model` from its own config array and defaults to `llama2`. It does not stream. `DeepSeekAiModel` does not stream either.
 
 ## Model Interfaces
 
 ### AiModelInterface
 
-Interface that all AI model classes must implement.
-
-#### sendMessage()
-
-```php
-public function sendMessage(string $message, array $conversation = []): array
-```
-
-Sends a message to the AI provider.
-
-**Parameters:**
-- `$message` (string): User message
-- `$conversation` (array): Conversation history
-
-**Returns:**
-Array with response data
-
-#### getConfig()
-
-```php
-public function getConfig(): array
-```
-
-Returns model configuration.
-
-#### validateConfig()
-
-```php
-public function validateConfig(): bool
-```
-
-Validates the model configuration.
-
-**Returns:**
-True if configuration is valid
-
-**Throws:**
-- `InvalidArgumentException`: When configuration is invalid
+Every model implements `getResponse()`, `getModel()`, and `setModel()`. Streaming models also implement `StreamableModelInterface`: `getStreamingResponse()` and `supportsStreaming()`. There is no `sendMessage()`, `getConfig()`, or `validateConfig()` method on the interface.
 
 ### Model Implementation Classes
 
@@ -362,52 +274,6 @@ $model = new MetaModel([
 ]);
 ```
 
-## Factory Classes
-
-### ModelFactory (Extended)
-
-#### createMultiple()
-
-```php
-public static function createMultiple(array $configs): array
-```
-
-Creates multiple model instances.
-
-**Parameters:**
-- `$configs` (array): Array of model configurations keyed by model name
-
-**Returns:**
-Array of model instances
-
-**Example:**
-```php
-$models = ModelFactory::createMultiple([
-    'openai' => [
-        'api_key' => 'sk-openai-key',
-        'model_name' => 'gpt-4',
-    ],
-    'anthropic' => [
-        'api_key' => 'anthropic-key',
-        'model_name' => 'claude-3-sonnet-20240229',
-    ],
-]);
-```
-
-#### validateModel()
-
-```php
-public static function validateModel(string $model): bool
-```
-
-Validates if a model provider is supported.
-
-**Parameters:**
-- `$model` (string): Model name to validate
-
-**Returns:**
-True if model is supported
-
 ## Middleware
 
 ### ChatMessageFilterMiddleware
@@ -417,20 +283,18 @@ Middleware for filtering and processing chat messages.
 #### Constructor
 
 ```php
-public function __construct(array $options = [])
+public function __construct(
+    array $instructions = [],
+    array $profanities = [],
+    array $aggressionPatterns = [],
+    string $linkPattern = ''
+)
 ```
 
-**Parameters:**
-- `$options` (array): Filter configuration options
-  - `max_length` (int): Maximum message length (default: 2000)
-  - `blocked_words` (array): List of blocked words
-  - `allow_html` (bool): Whether to allow HTML (default: false)
-  - `profanity_filter` (bool): Enable profanity filtering (default: true)
-
-#### handle()
+`handle()` does not take a middleware closure.
 
 ```php
-public function handle(string $message, \Closure $next): mixed
+public function handle(string $message, array $context = []): array
 ```
 
 Processes a message through the filter.
@@ -501,7 +365,7 @@ Automatically registers the service provider.
 use RumenX\PhpChatbot\Laravel\Facades\PhpChatbot;
 
 // Usage
-$response = PhpChatbot::sendMessage('Hello');
+$response = $chatbot->ask('Hello');
 ```
 
 #### Configuration
@@ -676,117 +540,39 @@ DEEPSEEK_MODEL=deepseek-chat
 
 # Meta
 META_API_KEY=your-meta-key
-META_MODEL=llama-2-70b-chat
+META_MODEL=llama-3.3-70b-versatile
 ```
 
 ## Exceptions
 
-### Base Exception Classes
+The package does not define `ChatbotException`, `ValidationException`, `ConfigurationException`, or `ModelNotFoundException`. `PhpChatbot` is constructed with an `AiModelInterface`, and the request method is `ask()`, not `sendMessage()`.
 
-#### ChatbotException
-
-```php
-class ChatbotException extends \Exception
-```
-
-Base exception class for all chatbot-related errors.
-
-#### ApiException
-
-```php
-class ApiException extends ChatbotException
-```
-
-Thrown when API requests fail.
-
-**Properties:**
-- `$statusCode` (int): HTTP status code
-- `$responseBody` (string): API response body
-
-**Methods:**
-```php
-public function getStatusCode(): int
-public function getResponseBody(): string
-```
-
-#### RateLimitException
+| Class | Extends | Role |
+| --- | --- | --- |
+| `Rumenx\PhpChatbot\Exceptions\PhpChatbotException` | `\Exception` | Base type |
+| `Rumenx\PhpChatbot\Exceptions\ApiException` | `PhpChatbotException` | API response failure. `getStatusCode()` and `getResponseBody()` |
+| `Rumenx\PhpChatbot\Exceptions\NetworkException` | `PhpChatbotException` | Transport failure |
+| `Rumenx\PhpChatbot\Exceptions\InvalidConfigException` | `PhpChatbotException` | Invalid model configuration |
+| `Rumenx\PhpChatbot\Exceptions\ModelException` | `PhpChatbotException` | Model could not be created |
+| `Rumenx\PhpChatbot\Exceptions\MemoryException` | `PhpChatbotException` | Conversation storage failure |
+| `Rumenx\PhpChatbot\RateLimiting\RateLimitException` | `PhpChatbotException` | Local rate limit. `getResetIn()`, not `getRetryAfter()` |
 
 ```php
-class RateLimitException extends ApiException
-```
-
-Thrown when rate limits are exceeded.
-
-**Properties:**
-- `$retryAfter` (int): Seconds to wait before retry
-
-**Methods:**
-```php
-public function getRetryAfter(): int
-```
-
-#### ValidationException
-
-```php
-class ValidationException extends ChatbotException
-```
-
-Thrown when input validation fails.
-
-#### ConfigurationException
-
-```php
-class ConfigurationException extends ChatbotException
-```
-
-Thrown when configuration is invalid.
-
-#### ModelNotFoundException
-
-```php
-class ModelNotFoundException extends ChatbotException
-```
-
-Thrown when requested model is not found.
-
-### Exception Handling Examples
-
-```php
-use RumenX\PhpChatbot\PhpChatbot;
-use RumenX\PhpChatbot\Exceptions\ApiException;
-use RumenX\PhpChatbot\Exceptions\RateLimitException;
-use RumenX\PhpChatbot\Exceptions\ValidationException;
+use Rumenx\PhpChatbot\PhpChatbot;
+use Rumenx\PhpChatbot\Models\OpenAiModel;
+use Rumenx\PhpChatbot\Exceptions\ApiException;
+use Rumenx\PhpChatbot\Exceptions\PhpChatbotException;
+use Rumenx\PhpChatbot\RateLimiting\RateLimitException;
 
 try {
-    $chatbot = new PhpChatbot([
-        'model' => 'openai',
-        'api_key' => 'your-key',
-    ]);
-    
-    $response = $chatbot->sendMessage('Hello');
-    
+    $chatbot = new PhpChatbot(new OpenAiModel('your-key'));
+    $response = $chatbot->ask('Hello');
 } catch (RateLimitException $e) {
-    // Handle rate limiting
-    $retryAfter = $e->getRetryAfter();
-    echo "Rate limited. Retry after {$retryAfter} seconds.";
-    
-} catch (ValidationException $e) {
-    // Handle validation errors
-    echo "Validation error: " . $e->getMessage();
-    
+    echo 'Rate limited. Retry after ' . $e->getResetIn() . ' seconds.';
 } catch (ApiException $e) {
-    // Handle API errors
-    $statusCode = $e->getStatusCode();
-    $responseBody = $e->getResponseBody();
-    echo "API Error {$statusCode}: {$e->getMessage()}";
-    
-} catch (ChatbotException $e) {
-    // Handle other chatbot errors
-    echo "Chatbot error: " . $e->getMessage();
-    
-} catch (\Exception $e) {
-    // Handle unexpected errors
-    echo "Unexpected error: " . $e->getMessage();
+    echo 'API error ' . $e->getStatusCode() . ': ' . $e->getMessage();
+} catch (PhpChatbotException $e) {
+    echo 'Chatbot error: ' . $e->getMessage();
 }
 ```
 
@@ -815,7 +601,7 @@ class CustomChatbotErrorHandler
             'error' => true,
             'type' => 'rate_limit',
             'message' => 'Please slow down your requests',
-            'retry_after' => $e->getRetryAfter(),
+            'retry_after' => $e->getResetIn(),
         ];
     }
     

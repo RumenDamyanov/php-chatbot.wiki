@@ -14,7 +14,7 @@
 
 ### System Requirements
 
-- **PHP**: 8.3 or higher
+- **PHP**: 8.1 or higher
 - **Composer**: Latest version recommended
 - **Extensions**: `curl`, `json`, `mbstring`
 - **Memory**: Minimum 128MB (256MB+ recommended)
@@ -57,7 +57,7 @@ composer install
 
 ### Laravel Integration
 
-#### Auto-Discovery (Laravel 5.5+)
+#### Package discovery
 
 The service provider is automatically discovered. No manual registration needed!
 

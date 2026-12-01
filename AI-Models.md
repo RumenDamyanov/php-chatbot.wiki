@@ -327,11 +327,9 @@ class CustomAiModel implements AiModelInterface
         $this->endpoint = $config['endpoint'] ?? '';
     }
     
-    public function sendMessage(string $message, array $context = []): string
+    public function getResponse(string $message, array $context = []): string
     {
-        // Your custom implementation
-        $response = $this->callCustomAPI($message, $context);
-        return $response;
+        return $this->callCustomAPI($message, $context);
     }
     
     public function getModel(): string
@@ -415,3 +413,6 @@ return [
 
 **Next:** [Framework Integration](Framework-Integration)
 
+---
+
+**Next:** [Framework Integration](Framework-Integration)

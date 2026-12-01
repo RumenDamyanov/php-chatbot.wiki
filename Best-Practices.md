@@ -470,12 +470,8 @@ class ApiKeyManager
     {
         try {
             // Test the API key with a simple request
-            $testChatbot = new PhpChatbot([
-                'model' => $provider,
-                'api_key' => $key,
-            ]);
-            
-            $testChatbot->sendMessage('test', ['max_tokens' => 1]);
+            $testChatbot = new PhpChatbot(new \Rumenx\PhpChatbot\Models\OpenAiModel($key));
+            $testChatbot->ask('test', ['max_tokens' => 1]);
             return true;
             
         } catch (\Exception $e) {
@@ -1585,3 +1581,7 @@ class ChatbotApiTest extends TestCase
 These best practices provide a comprehensive guide for building, deploying, and maintaining production-ready chatbot applications with php-chatbot. Following these guidelines will help ensure your implementation is secure, performant, and maintainable.
 
 **Next recommended reading:** [Contributing](Contributing) to learn how to contribute to the project.
+
+---
+
+**Next:** [Contributing](Contributing)

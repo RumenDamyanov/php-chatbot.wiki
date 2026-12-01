@@ -976,3 +976,7 @@ class CustomFrameworkAdapter implements AdapterInterface
 ---
 
 **Next:** [Frontend Integration](Frontend-Integration)
+
+---
+
+**Next:** [Frontend Integration](Frontend-Integration)

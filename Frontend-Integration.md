@@ -3450,3 +3450,7 @@ This comprehensive frontend integration guide provides:
 Each implementation includes real-world examples, best practices, and framework-specific patterns to help developers integrate the chatbot seamlessly into their applications.
 
 **Next recommended reading:** [Examples](Examples) for real-world implementation scenarios.
+
+---
+
+**Next:** [Security & Filtering](Security-and-Filtering)

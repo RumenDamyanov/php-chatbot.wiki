@@ -390,7 +390,7 @@ php_chatbot:
    function sendWithRetry($chatbot, $message, $maxRetries = 3) {
        for ($i = 0; $i < $maxRetries; $i++) {
            try {
-               return $chatbot->sendMessage($message);
+               return $chatbot->ask($message);
            } catch (RateLimitException $e) {
                if ($i === $maxRetries - 1) throw $e;
                
@@ -423,7 +423,7 @@ php_chatbot:
 **Debug response format:**
 ```php
 try {
-    $response = $chatbot->sendMessage('Hello');
+    $response = $chatbot->ask('Hello');
     error_log('API Response: ' . print_r($response, true));
 } catch (Exception $e) {
     error_log('API Error: ' . $e->getMessage());
@@ -584,7 +584,7 @@ async function sendMessage(message) {
        return $cached;
    }
    
-   $response = $chatbot->sendMessage($message);
+   $response = $chatbot->ask($message);
    cache()->put($cacheKey, $response, 3600); // Cache for 1 hour
    
    return $response;
@@ -692,7 +692,7 @@ class DebugChatbot extends PhpChatbot
         ]));
         
         try {
-            $response = parent::sendMessage($message, $conversation);
+            $response = parent::ask($message, $conversation);
             
             $duration = (microtime(true) - $startTime) * 1000;
             
@@ -735,7 +735,7 @@ try {
     ]);
     
     echo "Testing basic functionality...\n";
-    $response = $chatbot->sendMessage('Hello, world!');
+    $response = $chatbot->ask('Hello, world!');
     echo "✓ Success: " . $response['reply'] . "\n";
     
 } catch (Exception $e) {
@@ -790,12 +790,12 @@ When seeking help, please include:
 
 ### Where to Get Help
 
-1. **GitHub Issues**: [https://github.com/rumenx/php-chatbot/issues](https://github.com/rumenx/php-chatbot/issues)
+1. **GitHub Issues**: [https://github.com/RumenDamyanov/php-chatbot/issues](https://github.com/RumenDamyanov/php-chatbot/issues)
    - Check existing issues first
    - Use issue templates
    - Provide all requested information
 
-2. **Documentation**: [Wiki Pages](README.md)
+2. **Documentation**: [Wiki Pages](Home)
    - Quick Start Guide
    - Configuration examples
    - API Reference
@@ -816,12 +816,12 @@ Brief description of the issue
 ## Environment
 - PHP Version: 8.2.0
 - Package Version: 1.0.0
-- Framework: Laravel 10.x / Symfony 6.x / Plain PHP
+- Framework: Laravel 12 / Symfony 7 / Plain PHP
 - OS: Ubuntu 22.04
 
 ## Steps to Reproduce
 1. Create new PhpChatbot instance
-2. Call sendMessage() with...
+2. Call ask() with...
 3. Error occurs
 
 ## Expected Behavior
@@ -841,6 +841,10 @@ Full error message and stack trace
 $chatbot = new PhpChatbot([...]);
 ```
 
+## Additional Context
+Any other relevant information
+```
+
 ### Feature Requests
 
 When requesting new features:
@@ -853,3 +857,7 @@ When requesting new features:
 ---
 
 **Next:** [API Reference](API-Reference) for complete API documentation.
+
+---
+
+**Next:** [Best Practices](Best-Practices)

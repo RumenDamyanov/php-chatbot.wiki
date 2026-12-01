@@ -19,6 +19,7 @@
 ## Table of Contents
 
 - [Basic Examples](#basic-examples)
+- [Token & Cost Tracking](#token--cost-tracking)
 - [E-commerce Chatbot](#e-commerce-chatbot)
 - [Customer Support](#customer-support)
 - [Documentation Assistant](#documentation-assistant)
@@ -47,7 +48,7 @@ $chatbot = new PhpChatbot([
 // Handle incoming message
 if ($_POST['message']) {
     $userMessage = $_POST['message'];
-    $response = $chatbot->sendMessage($userMessage);
+    $response = $chatbot->ask($userMessage);
     
     header('Content-Type: application/json');
     echo json_encode([
@@ -183,6 +184,478 @@ class ChatbotService
             ], 500);
         }
     }
+}
+```
+
+## Token & Cost Tracking
+
+### Basic Token Usage Monitoring
+
+```php
+<?php
+
+use Rumenx\PhpChatbot\PhpChatbot;
+use Rumenx\PhpChatbot\Models\OpenAiModel;
+
+$model = new OpenAiModel('your-api-key', 'gpt-4o');
+$chatbot = new PhpChatbot($model);
+
+// Process multiple requests and track usage
+$prompts = [
+    'What is PHP?',
+    'Explain object-oriented programming',
+    'What are design patterns?'
+];
+
+foreach ($prompts as $prompt) {
+    $response = $chatbot->ask($prompt);
+    echo "Q: $prompt\n";
+    echo "A: $response\n\n";
+    
+    // Get token usage
+    $usage = $chatbot->getLastTokenUsage();
+    if ($usage) {
+        echo "Tokens used: {$usage->totalTokens} ";
+        echo "(prompt: {$usage->promptTokens}, ";
+        echo "completion: {$usage->completionTokens})\n";
+    }
+    
+    // Get cost
+    $cost = $chatbot->getLastCost();
+    if ($cost !== null) {
+        echo "Cost: $" . number_format($cost, 6) . "\n";
+    }
+    
+    echo str_repeat('-', 50) . "\n\n";
+}
+```
+
+### Budget Management System
+
+```php
+<?php
+
+use Rumenx\PhpChatbot\PhpChatbot;
+use Rumenx\PhpChatbot\Models\OpenAiModel;
+
+class ChatbotWithBudget
+{
+    private PhpChatbot $chatbot;
+    private float $budget;
+    private float $spent = 0.0;
+    private array $history = [];
+    
+    public function __construct(string $apiKey, float $dailyBudget)
+    {
+        $model = new OpenAiModel($apiKey, 'gpt-4o-mini'); // Start with cheaper model
+        $this->chatbot = new PhpChatbot($model);
+        $this->budget = $dailyBudget;
+    }
+    
+    public function ask(string $prompt): ?string
+    {
+        // Estimate cost before making request
+        $estimatedCost = $this->chatbot->estimateCost($prompt);
+        
+        // Check if we're within budget
+        if ($this->spent + $estimatedCost > $this->budget) {
+            $this->logWarning("Budget exceeded. Cannot process request.");
+            return "I'm sorry, but I've reached my daily budget limit. Please try again tomorrow.";
+        }
+        
+        // Check if close to budget - switch to cheaper model
+        $remaining = $this->budget - $this->spent;
+        if ($remaining < 0.10 && $remaining > $estimatedCost) {
+            $this->switchToCheaperModel();
+        }
+        
+        // Make the request
+        $response = $this->chatbot->ask($prompt);
+        
+        // Track actual cost
+        $actualCost = $this->chatbot->getLastCost() ?? 0.0;
+        $this->spent += $actualCost;
+        
+        // Log for analytics
+        $this->history[] = [
+            'prompt' => $prompt,
+            'response' => (string) $response,
+            'cost' => $actualCost,
+            'tokens' => $this->chatbot->getLastTokenUsage()?->totalTokens ?? 0,
+            'timestamp' => new \DateTime(),
+        ];
+        
+        $this->logInfo("Request processed. Cost: $" . number_format($actualCost, 6));
+        $this->logInfo("Remaining budget: $" . number_format($this->budget - $this->spent, 2));
+        
+        return $response;
+    }
+    
+    private function switchToCheaperModel(): void
+    {
+        $calculator = $this->chatbot->getCostCalculator();
+        $cheapest = $calculator->getCheapestModel('openai');
+        
+        $currentModel = $this->chatbot->getModel();
+        if ($currentModel->getModel() !== $cheapest) {
+            $currentModel->setModel($cheapest);
+            $this->logInfo("Switched to cheaper model: $cheapest");
+        }
+    }
+    
+    public function getRemainingBudget(): float
+    {
+        return max(0, $this->budget - $this->spent);
+    }
+    
+    public function getSpentAmount(): float
+    {
+        return $this->spent;
+    }
+    
+    public function getTotalTokens(): int
+    {
+        return array_sum(array_column($this->history, 'tokens'));
+    }
+    
+    public function getHistory(): array
+    {
+        return $this->history;
+    }
+    
+    public function generateReport(): string
+    {
+        $report = "=== Daily Usage Report ===\n\n";
+        $report .= "Total Requests: " . count($this->history) . "\n";
+        $report .= "Total Tokens: " . $this->getTotalTokens() . "\n";
+        $report .= "Total Cost: $" . number_format($this->spent, 4) . "\n";
+        $report .= "Budget: $" . number_format($this->budget, 2) . "\n";
+        $report .= "Remaining: $" . number_format($this->getRemainingBudget(), 2) . "\n";
+        $report .= "Usage: " . number_format(($this->spent / $this->budget) * 100, 1) . "%\n";
+        
+        return $report;
+    }
+    
+    private function logInfo(string $message): void
+    {
+        error_log("[ChatbotBudget] INFO: $message");
+    }
+    
+    private function logWarning(string $message): void
+    {
+        error_log("[ChatbotBudget] WARNING: $message");
+    }
+}
+
+// Usage example
+$chatbot = new ChatbotWithBudget('your-api-key', 5.00); // $5 daily budget
+
+$questions = [
+    'What is artificial intelligence?',
+    'Explain machine learning',
+    'What are neural networks?',
+    'How does deep learning work?',
+    'What is natural language processing?',
+];
+
+foreach ($questions as $question) {
+    $answer = $chatbot->ask($question);
+    if ($answer) {
+        echo "Q: $question\n";
+        echo "A: $answer\n\n";
+    } else {
+        break; // Budget exceeded
+    }
+}
+
+// Generate end-of-day report
+echo "\n" . $chatbot->generateReport();
+```
+
+### Cost Tracking for Multi-User System
+
+```php
+<?php
+
+use Rumenx\PhpChatbot\PhpChatbot;
+use Rumenx\PhpChatbot\Models\ModelFactory;
+
+class MultiUserCostTracker
+{
+    private array $userCosts = [];
+    private \PDO $db;
+    
+    public function __construct(\PDO $db)
+    {
+        $this->db = $db;
+    }
+    
+    public function processRequest(int $userId, string $message, array $config): string
+    {
+        $model = ModelFactory::make($config);
+        $chatbot = new PhpChatbot($model, $config);
+        
+        // Process the request
+        $response = $chatbot->ask($message);
+        
+        // Track costs per user
+        $cost = $chatbot->getLastCost() ?? 0.0;
+        $usage = $chatbot->getLastTokenUsage();
+        
+        $this->logUserUsage($userId, [
+            'message' => $message,
+            'response' => (string) $response,
+            'cost' => $cost,
+            'tokens' => $usage?->totalTokens ?? 0,
+            'model' => $config['model'] ?? 'unknown',
+            'timestamp' => new \DateTime(),
+        ]);
+        
+        return $response;
+    }
+    
+    private function logUserUsage(int $userId, array $data): void
+    {
+        $stmt = $this->db->prepare("
+            INSERT INTO chatbot_usage 
+            (user_id, message, response, cost, tokens, model, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        ");
+        
+        $stmt->execute([
+            $userId,
+            $data['message'],
+            $data['response'],
+            $data['cost'],
+            $data['tokens'],
+            $data['model'],
+            $data['timestamp']->format('Y-m-d H:i:s'),
+        ]);
+        
+        // Update user totals
+        $this->updateUserTotals($userId, $data['cost'], $data['tokens']);
+    }
+    
+    private function updateUserTotals(int $userId, float $cost, int $tokens): void
+    {
+        $stmt = $this->db->prepare("
+            INSERT INTO user_chatbot_stats (user_id, total_cost, total_tokens, request_count, last_request)
+            VALUES (?, ?, ?, 1, NOW())
+            ON DUPLICATE KEY UPDATE
+                total_cost = total_cost + ?,
+                total_tokens = total_tokens + ?,
+                request_count = request_count + 1,
+                last_request = NOW()
+        ");
+        
+        $stmt->execute([$userId, $cost, $tokens, $cost, $tokens]);
+    }
+    
+    public function getUserStats(int $userId): array
+    {
+        $stmt = $this->db->prepare("
+            SELECT * FROM user_chatbot_stats WHERE user_id = ?
+        ");
+        $stmt->execute([$userId]);
+        
+        return $stmt->fetch(\PDO::FETCH_ASSOC) ?: [
+            'total_cost' => 0,
+            'total_tokens' => 0,
+            'request_count' => 0,
+        ];
+    }
+    
+    public function getTopUsers(int $limit = 10): array
+    {
+        $stmt = $this->db->prepare("
+            SELECT user_id, total_cost, total_tokens, request_count
+            FROM user_chatbot_stats
+            ORDER BY total_cost DESC
+            LIMIT ?
+        ");
+        $stmt->execute([$limit]);
+        
+        return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+    }
+    
+    public function generateMonthlyReport(): string
+    {
+        $stmt = $this->db->query("
+            SELECT 
+                COUNT(DISTINCT user_id) as total_users,
+                SUM(cost) as total_cost,
+                SUM(tokens) as total_tokens,
+                COUNT(*) as total_requests,
+                AVG(cost) as avg_cost_per_request,
+                AVG(tokens) as avg_tokens_per_request
+            FROM chatbot_usage
+            WHERE created_at >= DATE_SUB(NOW(), INTERVAL 1 MONTH)
+        ");
+        
+        $stats = $stmt->fetch(\PDO::FETCH_ASSOC);
+        
+        $report = "=== Monthly Usage Report ===\n\n";
+        $report .= "Active Users: " . $stats['total_users'] . "\n";
+        $report .= "Total Requests: " . $stats['total_requests'] . "\n";
+        $report .= "Total Tokens: " . number_format($stats['total_tokens']) . "\n";
+        $report .= "Total Cost: $" . number_format($stats['total_cost'], 2) . "\n";
+        $report .= "Avg Cost/Request: $" . number_format($stats['avg_cost_per_request'], 4) . "\n";
+        $report .= "Avg Tokens/Request: " . number_format($stats['avg_tokens_per_request'], 0) . "\n";
+        
+        return $report;
+    }
+}
+
+// Database schema
+/*
+CREATE TABLE chatbot_usage (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    message TEXT NOT NULL,
+    response TEXT NOT NULL,
+    cost DECIMAL(10, 6) NOT NULL,
+    tokens INT NOT NULL,
+    model VARCHAR(50) NOT NULL,
+    created_at DATETIME NOT NULL,
+    INDEX idx_user_id (user_id),
+    INDEX idx_created_at (created_at)
+);
+
+CREATE TABLE user_chatbot_stats (
+    user_id INT PRIMARY KEY,
+    total_cost DECIMAL(10, 2) NOT NULL DEFAULT 0,
+    total_tokens BIGINT NOT NULL DEFAULT 0,
+    request_count INT NOT NULL DEFAULT 0,
+    last_request DATETIME,
+    INDEX idx_total_cost (total_cost)
+);
+*/
+```
+
+### Provider Cost Comparison
+
+```php
+<?php
+
+use Rumenx\PhpChatbot\Support\CostCalculator;
+
+class ProviderComparison
+{
+    private CostCalculator $calculator;
+    
+    public function __construct()
+    {
+        $this->calculator = new CostCalculator();
+    }
+    
+    public function compareProviders(int $promptTokens, int $completionTokens): array
+    {
+        $models = [
+            // OpenAI
+            'gpt-4o' => 'OpenAI GPT-4o',
+            'gpt-4o-mini' => 'OpenAI GPT-4o Mini',
+            'gpt-3.5-turbo' => 'OpenAI GPT-3.5 Turbo',
+            
+            // Anthropic
+            'claude-3-5-sonnet-20241022' => 'Claude 3.5 Sonnet',
+            'claude-3-5-haiku-20241022' => 'Claude 3.5 Haiku',
+            
+            // Google
+            'gemini-1.5-pro' => 'Gemini 1.5 Pro',
+            'gemini-1.5-flash' => 'Gemini 1.5 Flash',
+            
+            // DeepSeek
+            'deepseek-chat' => 'DeepSeek Chat',
+            'deepseek-reasoner' => 'DeepSeek Reasoner',
+        ];
+        
+        $comparison = [];
+        
+        foreach ($models as $modelId => $modelName) {
+            $cost = $this->calculator->estimateCost($modelId, $promptTokens, $completionTokens);
+            
+            $comparison[] = [
+                'model' => $modelName,
+                'model_id' => $modelId,
+                'cost' => $cost,
+                'cost_formatted' => CostCalculator::formatCost($cost),
+            ];
+        }
+        
+        // Sort by cost (cheapest first)
+        usort($comparison, fn($a, $b) => $a['cost'] <=> $b['cost']);
+        
+        return $comparison;
+    }
+    
+    public function displayComparison(int $promptTokens = 1000, int $completionTokens = 500): void
+    {
+        echo "Cost Comparison for {$promptTokens} prompt + {$completionTokens} completion tokens:\n";
+        echo str_repeat('=', 70) . "\n\n";
+        
+        $comparison = $this->compareProviders($promptTokens, $completionTokens);
+        
+        foreach ($comparison as $index => $data) {
+            $rank = $index + 1;
+            printf(
+                "%d. %-30s %s\n",
+                $rank,
+                $data['model'],
+                $data['cost_formatted']
+            );
+        }
+        
+        // Show savings
+        $mostExpensive = end($comparison)['cost'];
+        $cheapest = reset($comparison)['cost'];
+        $savings = $mostExpensive - $cheapest;
+        $savingsPercent = ($savings / $mostExpensive) * 100;
+        
+        echo "\n" . str_repeat('=', 70) . "\n";
+        echo "Potential savings: " . CostCalculator::formatCost($savings);
+        echo " (" . number_format($savingsPercent, 1) . "% cheaper)\n";
+    }
+    
+    public function recommendModel(string $taskType): array
+    {
+        $recommendations = [
+            'simple' => [
+                'model' => 'gpt-4o-mini',
+                'reason' => 'Best balance of cost and quality for simple tasks',
+            ],
+            'complex' => [
+                'model' => 'gpt-4o',
+                'reason' => 'Superior reasoning for complex analysis',
+            ],
+            'budget' => [
+                'model' => 'deepseek-chat',
+                'reason' => 'Most cost-effective option',
+            ],
+            'creative' => [
+                'model' => 'claude-3-5-sonnet-20241022',
+                'reason' => 'Excellent for creative writing and nuanced responses',
+            ],
+        ];
+        
+        return $recommendations[$taskType] ?? $recommendations['simple'];
+    }
+}
+
+// Usage
+$comparison = new ProviderComparison();
+
+// Display cost comparison
+$comparison->displayComparison(2000, 1000);
+
+// Get recommendations
+echo "\n\nRecommendations by task type:\n";
+echo str_repeat('=', 70) . "\n";
+
+$taskTypes = ['simple', 'complex', 'budget', 'creative'];
+foreach ($taskTypes as $type) {
+    $rec = $comparison->recommendModel($type);
+    echo ucfirst($type) . " tasks: {$rec['model']}\n";
+    echo "  → {$rec['reason']}\n\n";
 }
 ```
 
@@ -813,10 +1286,10 @@ class MultiLanguageChatbot
         // Translate message if needed
         if ($language !== $this->defaultLanguage) {
             $translatedMessage = $this->translateToEnglish($message, $language);
-            $response = $chatbot->sendMessage($translatedMessage);
+            $response = $chatbot->ask($translatedMessage);
             $response['reply'] = $this->translateFromEnglish($response['reply'], $language);
         } else {
-            $response = $chatbot->sendMessage($message);
+            $response = $chatbot->ask($message);
         }
         
         return [
@@ -1337,7 +1810,7 @@ class ProcessChatMessage implements ShouldQueue
         ]);
         
         try {
-            $response = $chatbot->sendMessage($this->message, $this->options);
+            $response = $chatbot->ask($this->message, $this->options);
             
             // Send response back to user via WebSocket or other channel
             $this->sendResponseToUser($response);
@@ -1398,8 +1871,648 @@ class ChatController extends Controller
 }
 ```
 
+## Conversation Memory Examples
+
+### Basic Memory Usage
+
+```php
+<?php
+
+use Rumenx\PhpChatbot\PhpChatbot;
+
+// Enable conversation memory
+$chatbot = new PhpChatbot(
+    apiKey: $_ENV['OPENAI_API_KEY'],
+    provider: 'openai',
+    enableMemory: true,
+    maxHistory: 20
+);
+
+// User's unique session
+$sessionId = 'user-' . $_SESSION['user_id'];
+
+// First message - chatbot learns user's name
+$response = $chatbot->ask('My name is Sarah', sessionId: $sessionId);
+echo $response; // "Nice to meet you, Sarah!"
+
+// Follow-up - chatbot remembers
+$response = $chatbot->ask('What is my name?', sessionId: $sessionId);
+echo $response; // "Your name is Sarah."
+
+// View conversation history
+$history = $chatbot->getConversationHistory($sessionId);
+foreach ($history as $message) {
+    echo "{$message['role']}: {$message['content']}\n";
+}
+```
+
+### Multi-Turn Customer Support
+
+```php
+<?php
+
+class SupportChatbot
+{
+    private PhpChatbot $chatbot;
+    private string $ticketId;
+    
+    public function __construct(string $ticketId)
+    {
+        $this->ticketId = $ticketId;
+        $this->chatbot = new PhpChatbot(
+            apiKey: $_ENV['OPENAI_API_KEY'],
+            provider: 'openai',
+            enableMemory: true,
+            maxHistory: 50 // Longer history for support context
+        );
+    }
+    
+    public function handleMessage(string $message): array
+    {
+        // Use ticket ID as session for context persistence
+        $sessionId = "support-ticket-{$this->ticketId}";
+        
+        try {
+            $response = $this->chatbot->ask($message, sessionId: $sessionId);
+            
+            // Log interaction
+            $this->logInteraction($message, $response);
+            
+            // Check if issue is resolved
+            if ($this->isIssueResolved($response)) {
+                $this->markTicketResolved();
+            }
+            
+            return [
+                'success' => true,
+                'response' => $response,
+                'ticket_id' => $this->ticketId,
+                'message_count' => $this->getMessageCount($sessionId)
+            ];
+            
+        } catch (\Exception $e) {
+            return [
+                'success' => false,
+                'error' => 'Unable to process your message. Please try again.'
+            ];
+        }
+    }
+    
+    public function getConversationSummary(): array
+    {
+        $sessionId = "support-ticket-{$this->ticketId}";
+        $history = $this->chatbot->getConversationHistory($sessionId);
+        
+        return [
+            'ticket_id' => $this->ticketId,
+            'message_count' => count($history),
+            'first_message' => $history[0] ?? null,
+            'last_message' => end($history) ?: null,
+            'full_history' => $history
+        ];
+    }
+    
+    public function closeTicket(): void
+    {
+        $sessionId = "support-ticket-{$this->ticketId}";
+        
+        // Archive conversation before clearing
+        $this->archiveConversation($sessionId);
+        
+        // Clear memory
+        $this->chatbot->clearConversationHistory($sessionId);
+    }
+    
+    private function getMessageCount(string $sessionId): int
+    {
+        $memory = $this->chatbot->getMemory();
+        return $memory ? $memory->getMessageCount($sessionId) : 0;
+    }
+    
+    private function isIssueResolved(string $response): bool
+    {
+        $resolvedKeywords = ['resolved', 'fixed', 'solved', 'working now'];
+        foreach ($resolvedKeywords as $keyword) {
+            if (stripos($response, $keyword) !== false) {
+                return true;
+            }
+        }
+        return false;
+    }
+    
+    private function logInteraction(string $message, string $response): void
+    {
+        DB::table('support_interactions')->insert([
+            'ticket_id' => $this->ticketId,
+            'user_message' => $message,
+            'bot_response' => $response,
+            'created_at' => now()
+        ]);
+    }
+    
+    private function archiveConversation(string $sessionId): void
+    {
+        $history = $this->chatbot->getConversationHistory($sessionId);
+        DB::table('archived_conversations')->insert([
+            'session_id' => $sessionId,
+            'ticket_id' => $this->ticketId,
+            'conversation_data' => json_encode($history),
+            'archived_at' => now()
+        ]);
+    }
+    
+    private function markTicketResolved(): void
+    {
+        DB::table('support_tickets')
+            ->where('id', $this->ticketId)
+            ->update(['status' => 'resolved', 'resolved_at' => now()]);
+    }
+}
+
+// Usage
+$support = new SupportChatbot($_POST['ticket_id']);
+$result = $support->handleMessage($_POST['message']);
+
+echo json_encode($result);
+```
+
+### E-Commerce Shopping Assistant with Memory
+
+```php
+<?php
+
+class ShoppingAssistant
+{
+    private PhpChatbot $chatbot;
+    private string $customerId;
+    
+    public function __construct(string $customerId)
+    {
+        $this->customerId = $customerId;
+        
+        // Configure with file storage
+        $this->chatbot = new PhpChatbot(
+            apiKey: $_ENV['OPENAI_API_KEY'],
+            provider: 'openai',
+            config: [
+                'memory' => [
+                    'enabled' => true,
+                    'max_history' => 30,
+                    'storage' => 'file',
+                    'file_storage' => [
+                        'path' => __DIR__ . '/storage/shopping-sessions'
+                    ]
+                ]
+            ]
+        );
+        
+        // Initialize with customer context
+        $this->initializeCustomerContext();
+    }
+    
+    public function chat(string $message): array
+    {
+        $sessionId = "customer-{$this->customerId}";
+        
+        // Add cart context to the message
+        $contextualMessage = $this->addCartContext($message);
+        
+        $response = $this->chatbot->ask($contextualMessage, sessionId: $sessionId);
+        
+        // Extract any product recommendations
+        $products = $this->extractProductMentions($response);
+        
+        return [
+            'response' => $response,
+            'suggested_products' => $products,
+            'cart_items' => $this->getCurrentCart(),
+            'session_id' => $sessionId
+        ];
+    }
+    
+    public function getShoppingHistory(): array
+    {
+        $sessionId = "customer-{$this->customerId}";
+        $history = $this->chatbot->getConversationHistory($sessionId);
+        
+        $interactions = [];
+        for ($i = 0; $i < count($history); $i += 2) {
+            if (isset($history[$i]) && isset($history[$i + 1])) {
+                $interactions[] = [
+                    'question' => $history[$i]['content'],
+                    'answer' => $history[$i + 1]['content'],
+                    'timestamp' => time()
+                ];
+            }
+        }
+        
+        return $interactions;
+    }
+    
+    public function clearSession(): void
+    {
+        $sessionId = "customer-{$this->customerId}";
+        $this->chatbot->clearConversationHistory($sessionId);
+    }
+    
+    private function initializeCustomerContext(): void
+    {
+        $sessionId = "customer-{$this->customerId}";
+        $memory = $this->chatbot->getMemory();
+        
+        // Only initialize if no existing conversation
+        if ($memory && $memory->getMessageCount($sessionId) === 0) {
+            // Get customer preferences from database
+            $customer = $this->getCustomerData();
+            
+            $context = "Customer preferences: ";
+            $context .= "Name: {$customer['name']}, ";
+            $context .= "Preferred categories: " . implode(', ', $customer['categories']);
+            
+            $memory->addMessage($sessionId, 'system', $context);
+        }
+    }
+    
+    private function addCartContext(string $message): string
+    {
+        $cart = $this->getCurrentCart();
+        
+        if (empty($cart)) {
+            return $message;
+        }
+        
+        $context = " [Current cart: ";
+        $items = array_map(function($item) {
+            return "{$item['name']} (${$item['price']})";
+        }, $cart);
+        $context .= implode(', ', $items) . "]";
+        
+        return $message . $context;
+    }
+    
+    private function getCurrentCart(): array
+    {
+        return $_SESSION['cart'] ?? [];
+    }
+    
+    private function getCustomerData(): array
+    {
+        return DB::table('customers')
+            ->where('id', $this->customerId)
+            ->first();
+    }
+    
+    private function extractProductMentions(string $response): array
+    {
+        // Simple extraction - in production use NLP or structured output
+        preg_match_all('/\b[A-Z][a-z]+ [A-Z][a-z]+\b/', $response, $matches);
+        return $matches[0] ?? [];
+    }
+}
+
+// API Endpoint
+Route::post('/api/shopping-assistant', function(Request $request) {
+    $assistant = new ShoppingAssistant($request->user()->id);
+    $result = $assistant->chat($request->input('message'));
+    
+    return response()->json($result);
+});
+```
+
+### Redis-Backed High-Performance Chat
+
+```php
+<?php
+
+use Rumenx\PhpChatbot\PhpChatbot;
+
+// Production configuration with Redis
+$chatbot = new PhpChatbot(
+    apiKey: $_ENV['OPENAI_API_KEY'],
+    provider: 'openai',
+    config: [
+        'memory' => [
+            'enabled' => true,
+            'max_history' => 25,
+            'storage' => 'redis',
+            'redis_storage' => [
+                'host' => $_ENV['REDIS_HOST'],
+                'port' => $_ENV['REDIS_PORT'],
+                'password' => $_ENV['REDIS_PASSWORD'],
+                'database' => 1, // Separate DB for chatbot
+                'key_prefix' => 'chat:',
+                'ttl' => 3600 // 1 hour sessions
+            ]
+        ]
+    ]
+);
+
+// Handle thousands of concurrent users
+$sessionId = "user-{$_SESSION['user_id']}";
+$response = $chatbot->ask($_POST['message'], sessionId: $sessionId);
+
+echo json_encode([
+    'response' => $response,
+    'session_id' => $sessionId
+]);
+```
+
+### Database Storage with Session Analytics
+
+```php
+<?php
+
+class AnalyticsChatbot
+{
+    private PhpChatbot $chatbot;
+    private PDO $pdo;
+    
+    public function __construct()
+    {
+        // Setup database connection
+        $this->pdo = new PDO(
+            "mysql:host={$_ENV['DB_HOST']};dbname={$_ENV['DB_NAME']}",
+            $_ENV['DB_USER'],
+            $_ENV['DB_PASS']
+        );
+        
+        // Configure chatbot with database storage
+        $this->chatbot = new PhpChatbot(
+            apiKey: $_ENV['OPENAI_API_KEY'],
+            provider: 'openai',
+            config: [
+                'memory' => [
+                    'enabled' => true,
+                    'max_history' => 40,
+                    'storage' => 'database',
+                    'database_storage' => [
+                        'driver' => 'mysql',
+                        'host' => $_ENV['DB_HOST'],
+                        'database' => $_ENV['DB_NAME'],
+                        'username' => $_ENV['DB_USER'],
+                        'password' => $_ENV['DB_PASS'],
+                        'table_name' => 'chat_conversations'
+                    ]
+                ]
+            ]
+        );
+    }
+    
+    public function chat(string $userId, string $message): array
+    {
+        $sessionId = "analytics-{$userId}";
+        
+        $startTime = microtime(true);
+        $response = $this->chatbot->ask($message, sessionId: $sessionId);
+        $responseTime = microtime(true) - $startTime;
+        
+        // Track analytics
+        $this->trackAnalytics($userId, $message, $response, $responseTime);
+        
+        return [
+            'response' => $response,
+            'response_time' => round($responseTime, 3),
+            'message_count' => $this->getMessageCount($sessionId)
+        ];
+    }
+    
+    public function getConversationMetrics(string $userId): array
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT 
+                COUNT(*) as total_messages,
+                AVG(response_time) as avg_response_time,
+                MAX(created_at) as last_interaction
+            FROM chat_analytics
+            WHERE user_id = ?
+        ");
+        $stmt->execute([$userId]);
+        
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+    
+    public function getPopularTopics(): array
+    {
+        $stmt = $this->pdo->query("
+            SELECT 
+                topic,
+                COUNT(*) as count
+            FROM chat_analytics
+            WHERE created_at > DATE_SUB(NOW(), INTERVAL 7 DAY)
+            GROUP BY topic
+            ORDER BY count DESC
+            LIMIT 10
+        ");
+        
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+    
+    private function trackAnalytics(
+        string $userId,
+        string $message,
+        string $response,
+        float $responseTime
+    ): void {
+        $topic = $this->extractTopic($message);
+        
+        $stmt = $this->pdo->prepare("
+            INSERT INTO chat_analytics 
+            (user_id, message, response, topic, response_time, created_at)
+            VALUES (?, ?, ?, ?, ?, NOW())
+        ");
+        
+        $stmt->execute([
+            $userId,
+            $message,
+            $response,
+            $topic,
+            $responseTime
+        ]);
+    }
+    
+    private function getMessageCount(string $sessionId): int
+    {
+        $memory = $this->chatbot->getMemory();
+        return $memory ? $memory->getMessageCount($sessionId) : 0;
+    }
+    
+    private function extractTopic(string $message): string
+    {
+        // Simple keyword extraction
+        $keywords = ['support', 'billing', 'technical', 'general'];
+        
+        foreach ($keywords as $keyword) {
+            if (stripos($message, $keyword) !== false) {
+                return $keyword;
+            }
+        }
+        
+        return 'general';
+    }
+}
+
+// Usage
+$chatbot = new AnalyticsChatbot();
+
+// Handle chat
+$result = $chatbot->chat($_SESSION['user_id'], $_POST['message']);
+echo json_encode($result);
+
+// Get user metrics
+$metrics = $chatbot->getConversationMetrics($_SESSION['user_id']);
+```
+
+### Session Management and Cleanup
+
+```php
+<?php
+
+class SessionManager
+{
+    private PhpChatbot $chatbot;
+    
+    public function __construct(PhpChatbot $chatbot)
+    {
+        $this->chatbot = $chatbot;
+    }
+    
+    /**
+     * Clean up old sessions (for file/database storage)
+     */
+    public function cleanupOldSessions(int $daysOld = 7): int
+    {
+        $memory = $this->chatbot->getMemory();
+        if (!$memory) {
+            return 0;
+        }
+        
+        $storage = $memory->getStorage();
+        $cleaned = 0;
+        
+        // For file storage
+        if ($storage instanceof \Rumenx\PhpChatbot\Support\Storage\FileStorage) {
+            $path = $storage->getStoragePath();
+            $files = glob("{$path}/*.json");
+            
+            foreach ($files as $file) {
+                if (filemtime($file) < time() - ($daysOld * 86400)) {
+                    $sessionId = basename($file, '.json');
+                    if ($this->chatbot->clearConversationHistory($sessionId)) {
+                        $cleaned++;
+                    }
+                }
+            }
+        }
+        
+        // For database storage
+        if ($storage instanceof \Rumenx\PhpChatbot\Support\Storage\DatabaseStorage) {
+            // Implement database cleanup query
+            $pdo = $storage->getPdo();
+            $stmt = $pdo->prepare("
+                DELETE FROM chatbot_conversations 
+                WHERE updated_at < DATE_SUB(NOW(), INTERVAL ? DAY)
+            ");
+            $stmt->execute([$daysOld]);
+            $cleaned = $stmt->rowCount();
+        }
+        
+        return $cleaned;
+    }
+    
+    /**
+     * Archive active sessions
+     */
+    public function archiveSession(string $sessionId): bool
+    {
+        $history = $this->chatbot->getConversationHistory($sessionId);
+        
+        if (empty($history)) {
+            return false;
+        }
+        
+        // Save to archive table
+        DB::table('archived_conversations')->insert([
+            'session_id' => $sessionId,
+            'conversation_data' => json_encode($history),
+            'message_count' => count($history),
+            'archived_at' => now()
+        ]);
+        
+        // Clear active session
+        return $this->chatbot->clearConversationHistory($sessionId);
+    }
+    
+    /**
+     * Restore archived session
+     */
+    public function restoreSession(string $sessionId): bool
+    {
+        $archived = DB::table('archived_conversations')
+            ->where('session_id', $sessionId)
+            ->first();
+            
+        if (!$archived) {
+            return false;
+        }
+        
+        $history = json_decode($archived->conversation_data, true);
+        $memory = $this->chatbot->getMemory();
+        
+        foreach ($history as $message) {
+            $memory->addMessage(
+                $sessionId,
+                $message['role'],
+                $message['content']
+            );
+        }
+        
+        return true;
+    }
+    
+    /**
+     * Get session statistics
+     */
+    public function getSessionStats(string $sessionId): array
+    {
+        $history = $this->chatbot->getConversationHistory($sessionId);
+        
+        if (empty($history)) {
+            return ['exists' => false];
+        }
+        
+        $userMessages = array_filter($history, fn($m) => $m['role'] === 'user');
+        $assistantMessages = array_filter($history, fn($m) => $m['role'] === 'assistant');
+        
+        return [
+            'exists' => true,
+            'total_messages' => count($history),
+            'user_messages' => count($userMessages),
+            'assistant_messages' => count($assistantMessages),
+            'avg_message_length' => array_sum(array_map(
+                fn($m) => strlen($m['content']), 
+                $history
+            )) / count($history),
+            'first_message_at' => $history[0]['timestamp'] ?? null,
+            'last_message_at' => end($history)['timestamp'] ?? null
+        ];
+    }
+}
+
+// Cron job for cleanup
+$chatbot = new PhpChatbot(/* config */);
+$manager = new SessionManager($chatbot);
+
+// Clean sessions older than 30 days
+$cleaned = $manager->cleanupOldSessions(30);
+echo "Cleaned {$cleaned} old sessions\n";
+```
+
 ---
 
 These examples demonstrate real-world implementations of php-chatbot across various use cases. Each example includes production-ready patterns, error handling, and optimization strategies that you can adapt for your specific requirements.
 
 **Next recommended reading:** [Best Practices](Best-Practices) for development and deployment guidelines.
+
+---
+
+**Next:** [Best Practices](Best-Practices)

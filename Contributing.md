@@ -91,7 +91,7 @@ Make sure you have the following installed:
    composer test
    
    # Run with coverage
-   composer test:coverage
+   composer coverage
    
    # Run specific test file
    ./vendor/bin/pest tests/PhpChatbotTest.php
@@ -100,7 +100,7 @@ Make sure you have the following installed:
 5. **Code Quality**
    ```bash
    # Run static analysis
-   composer analyse
+   composer analyze
    
    # Fix code style
    composer cs-fix
@@ -123,7 +123,7 @@ Make sure you have the following installed:
 3. **Test your changes**:
    ```bash
    composer test
-   composer analyse
+   composer analyze
    ```
 
 4. **Commit your changes**:
@@ -144,10 +144,10 @@ Make sure you have the following installed:
 composer test                 # Run test suite
 composer test:unit           # Unit tests only
 composer test:integration    # Integration tests only
-composer test:coverage       # Generate coverage report
+composer coverage       # Generate coverage report
 
 # Code Quality
-composer analyse             # PHPStan static analysis
+composer analyze             # PHPStan static analysis
 composer cs-fix             # Fix code style with PHP CS Fixer
 composer cs-check           # Check code style
 composer rector             # Run Rector for code improvements
@@ -214,7 +214,7 @@ What actually happens.
 **Environment**
 - PHP version: 8.2
 - Package version: 1.0.0
-- Framework: Laravel 10.x
+- Framework: Laravel 12
 - AI Provider: OpenAI
 
 **Additional Context**
@@ -497,7 +497,7 @@ it('handles full chatbot conversation flow', function () {
         ])
     ]);
     
-    $response = $chatbot->sendMessage('Hi there');
+    $response = $chatbot->ask('Hi there');
     
     expect($response)
         ->toBeArray()
@@ -538,7 +538,7 @@ composer test:integration
 composer test:feature
 
 # Run with coverage
-composer test:coverage
+composer coverage
 
 # Watch mode (if available)
 composer test:watch
@@ -595,12 +595,12 @@ $chatbot = new PhpChatbot([
     'temperature' => 0.7,
 ]);
 
-$response = $chatbot->sendMessage('Hello!');
+$response = $chatbot->ask('Hello!');
 echo $response['reply']; // "Hello! How can I help you?"
 
 // ❌ Bad: Incomplete or unclear
 $chatbot = new PhpChatbot($config);
-$response = $chatbot->sendMessage($message);
+$response = $chatbot->ask($message);
 ```
 
 #### Update Requirements
@@ -614,7 +614,7 @@ $response = $chatbot->sendMessage($message);
 ### Before Submitting
 
 1. **Ensure tests pass**: `composer test`
-2. **Check code quality**: `composer analyse`
+2. **Check code quality**: `composer analyze`
 3. **Fix code style**: `composer cs-fix`
 4. **Update documentation** if needed
 5. **Rebase on latest main**: `git rebase upstream/main`
